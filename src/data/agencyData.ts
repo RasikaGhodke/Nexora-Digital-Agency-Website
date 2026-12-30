@@ -21,7 +21,7 @@ export const BRAND = {
 
 export function getWhatsAppUrl(customMessage?: string): string {
   const message = customMessage ?? BRAND.whatsappPrefilledMessage;
-  return `https://wa.me/${BRAND.whatsappRawNumber}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${BRAND.whatsappRawNumber}?s=t&text=${encodeURIComponent(message)}`;
 }
 
 export interface NavLinkItem {

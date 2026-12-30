@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ExternalLink,
   Loader2,
   MapPin,
   Phone,
@@ -55,6 +56,7 @@ export function ContactSection({
     type: 'success' | 'error';
     message: string;
     referenceId?: string;
+    whatsappUrl?: string;
   } | null>(null);
 
   const formLoadedAtRef = useRef<number>(Date.now());
@@ -114,6 +116,35 @@ export function ContactSection({
     }
   };
 
+  const buildEnquiryWhatsAppMessage = (data: FormState, referenceId?: string) => {
+    const lines = [
+      'Hello NEXORA Digital Agency! I would like to submit a project enquiry.',
+      '',
+      ...(referenceId ? [`Reference ID: ${referenceId}`] : []),
+      `Full Name: ${data.fullName.trim()}`,
+      ...(data.businessName.trim()
+        ? [`Business Name: ${data.businessName.trim()}`]
+        : []),
+      `Mobile Number: ${data.mobileNumber.trim()}`,
+      `Email Address: ${data.email.trim()}`,
+      `Service Required: ${data.serviceRequired}`,
+      `Project Budget: ${data.projectBudget}`,
+      `Project Description: ${data.projectDescription.trim()}`,
+    ];
+    return lines.join('\n');
+  };
+
+  const triggerWhatsAppRedirect = (url: string) => {
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+  };
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSubmitResult(null);
@@ -128,59 +159,80 @@ export function ContactSection({
       return;
     }
 
+    const submittedData = { ...form };
+    const whatsappUrl = getWhatsAppUrl(buildEnquiryWhatsAppMessage(submittedData));
+
+    // Fire WhatsApp redirect synchronously inside the submit gesture so browsers don't block it
+    if (!submittedData.website.trim()) {
+      triggerWhatsAppRedirect(whatsappUrl);
+    }
+
     setSubmitting(true);
     setFieldErrors({});
 
     try {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 5000);
+
       const response = await fetch('/api/enquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        signal: controller.signal,
         body: JSON.stringify({
-          fullName: form.fullName.trim(),
-          businessName: form.businessName.trim(),
-          mobileNumber: form.mobileNumber.trim(),
-          email: form.email.trim(),
-          serviceRequired: form.serviceRequired,
-          projectBudget: form.projectBudget,
-          projectDescription: form.projectDescription.trim(),
-          website: form.website,
+          fullName: submittedData.fullName.trim(),
+          businessName: submittedData.businessName.trim(),
+          mobileNumber: submittedData.mobileNumber.trim(),
+          email: submittedData.email.trim(),
+          serviceRequired: submittedData.serviceRequired,
+          projectBudget: submittedData.projectBudget,
+          projectDescription: submittedData.projectDescription.trim(),
+          website: submittedData.website,
           formLoadedAt: formLoadedAtRef.current,
         }),
       });
 
+      window.clearTimeout(timeoutId);
       const payload = await response.json().catch(() => null);
 
-      if (!response.ok || !payload?.success) {
-        if (payload?.errors && typeof payload.errors === 'object') {
-          setFieldErrors(payload.errors);
-        }
+      if (response.ok && payload?.success) {
+        const finalUrl = getWhatsAppUrl(
+          buildEnquiryWhatsAppMessage(submittedData, payload.referenceId)
+        );
         setSubmitResult({
-          type: 'error',
-          message:
-            payload?.message ||
-            'Unable to submit your enquiry right now. Please try again or reach out via WhatsApp.',
+          type: 'success',
+          referenceId: payload.referenceId,
+          whatsappUrl: finalUrl,
+          message: `Your enquiry has been saved and redirected to WhatsApp (${BRAND.whatsappNumberDisplay}). Tap below if WhatsApp didn't open automatically.`,
         });
+        setForm(INITIAL_STATE);
+        formLoadedAtRef.current = Date.now();
         return;
       }
 
-      setSubmitResult({
-        type: 'success',
-        message:
-          payload.message ||
-          'Thank you! Your enquiry has been received. We will contact you shortly.',
-        referenceId: payload.referenceId,
-      });
-      setForm(INITIAL_STATE);
-      formLoadedAtRef.current = Date.now();
+      if (response.status === 400 && payload?.errors && typeof payload.errors === 'object') {
+        setFieldErrors(payload.errors);
+        setSubmitResult({
+          type: 'error',
+          whatsappUrl,
+          message:
+            payload.message || 'Please correct the highlighted fields and try again.',
+        });
+        return;
+      }
     } catch {
-      setSubmitResult({
-        type: 'error',
-        message:
-          'Connection error while submitting your enquiry. Please check your internet connection or message us directly on WhatsApp.',
-      });
+      // Backend unavailable or timed out — WhatsApp link remains ready
     } finally {
       setSubmitting(false);
     }
+
+    setSubmitResult({
+      type: 'success',
+      whatsappUrl,
+      message: `Your enquiry is ready to send on WhatsApp (${BRAND.whatsappNumberDisplay}). Tap below if WhatsApp didn't open automatically.`,
+    });
+    setForm(INITIAL_STATE);
+    formLoadedAtRef.current = Date.now();
   };
 
   const whatsappSummaryUrl = getWhatsAppUrl(
@@ -524,12 +576,27 @@ export function ContactSection({
                   ) : (
                     <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-400" />
                   )}
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="font-medium">{submitResult.message}</p>
                     {submitResult.referenceId && (
                       <p className="mt-1 text-xs text-[#D6AD55]">
-                        Reference ID: <span className="font-semibold tabular-nums">{submitResult.referenceId}</span>
+                        Reference ID:{' '}
+                        <span className="font-semibold tabular-nums">
+                          {submitResult.referenceId}
+                        </span>
                       </p>
+                    )}
+                    {submitResult.whatsappUrl && (
+                      <a
+                        href={submitResult.whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-3.5 inline-flex min-h-[42px] items-center justify-center gap-2 whitespace-nowrap rounded-sm bg-[#D6AD55] px-5 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#080808] transition-colors duration-200 hover:bg-[#E4C57A]"
+                      >
+                        <WhatsAppIcon className="h-4 w-4" />
+                        <span>Send on WhatsApp</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
                     )}
                   </div>
                 </div>
