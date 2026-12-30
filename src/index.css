@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #080808;
+  --color-charcoal: #171717;
+  --color-champagne: #d6ad55;
+  --color-champagne-light: #e4c57a;
+  --color-champagne-dark: #b9903d;
+  --color-ivory: #f7f3ea;
+
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Poppins", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: #080808;
+    color: #ffffff;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid #d6ad55;
+    outline-offset: 2px;
+  }
+}
+
+/* Refined gold hairline utility */
+.gold-hairline {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(214, 173, 85, 0.55) 50%,
+    transparent 100%
+  );
+  height: 1px;
+}
+
+/* Subtle architectural grid texture for hero atmosphere */
+.hero-grid {
+  background-image: linear-gradient(rgba(214, 173, 85, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(214, 173, 85, 0.04) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+/* Smooth keyframes respecting reduced motion */
+@keyframes nexora-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: nexora-fade-up 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-up-delay-1 {
+  animation: nexora-fade-up 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+}
+
+.animate-fade-up-delay-2 {
+  animation: nexora-fade-up 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
+}
+
+.animate-fade-up-delay-3 {
+  animation: nexora-fade-up 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-fade-up,
+  .animate-fade-up-delay-1,
+  .animate-fade-up-delay-2,
+  .animate-fade-up-delay-3 {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
